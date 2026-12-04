@@ -54,7 +54,7 @@ describe('visibleProducts', () => {
   });
 });
 
-import { shelves, suggestionsFor, highlightParts } from '../src/model/catalog.js';
+import { shelves, suggestionsFor, highlightParts, mixAisles } from '../src/model/catalog.js';
 
 describe('shelves', () => {
   it('groups products into one shelf per aisle, best rated first', () => {
@@ -86,5 +86,15 @@ describe('highlightParts', () => {
       { text: 'Green ', match: false }, { text: 'Chili', match: true }, { text: ' Pepper', match: false },
     ]);
     expect(highlightParts('Milk', '')).toEqual([{ text: 'Milk', match: false }]);
+  });
+});
+
+describe('mixAisles', () => {
+  it('keeps every product and takes turns between aisles', () => {
+    const mixed = mixAisles(products);
+    expect(mixed).toHaveLength(products.length);
+    expect(new Set(mixed)).toEqual(new Set(products));
+    const firstRound = mixed.slice(0, new Set(products.map((p) => p.aisle)).size).map((p) => p.aisle);
+    expect(new Set(firstRound).size).toBe(firstRound.length); // no aisle twice before all have appeared
   });
 });

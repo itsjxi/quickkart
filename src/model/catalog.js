@@ -54,13 +54,31 @@ export const SORTS = {
   rating: { label: 'Top rated', compare: (a, b) => b.rating - a.rating },
 };
 
+/**
+ * The "All" view: every aisle shuffled together so no category clumps up.
+ * Aisles take turns (best-rated, in-stock first within each), so the grid reads like one big mixed shelf.
+ */
+export function mixAisles(products) {
+  const queues = new Map();
+  [...products]
+    .sort((a, b) => (b.stock > 0) - (a.stock > 0) || b.rating - a.rating)
+    .forEach((p) => queues.set(p.aisle, [...(queues.get(p.aisle) ?? []), p]));
+  const lanes = [...queues.values()];
+  const mixed = [];
+  for (let i = 0; mixed.length < products.length; i++) {
+    for (const lane of lanes) if (i < lane.length) mixed.push(lane[i]);
+  }
+  return mixed;
+}
+
 /** Everything the product grid needs, derived from state. */
 export function visibleProducts(products, { aisle = 'all', query = '', sort = 'relevance', inStockOnly = false } = {}) {
   let list = aisle === 'all' ? products : products.filter((p) => p.aisle === aisle);
   if (inStockOnly) list = list.filter((p) => p.stock > 0);
   list = searchProducts(list, query);
   const compare = SORTS[sort]?.compare;
-  return compare ? [...list].sort(compare) : list;
+  if (compare) return [...list].sort(compare);
+  return aisle === 'all' && !query.trim() ? mixAisles(list) : list;
 }
 
 /** Home-page shelves: one row per aisle, best-rated in-stock items first. */

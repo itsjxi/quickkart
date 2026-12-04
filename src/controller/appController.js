@@ -2,7 +2,7 @@ import { fetchCatalog } from '../api/productsApi.js';
 import { createStore } from '../model/createStore.js';
 import { createCart, summarizeCart } from '../model/cart.js';
 import { createNotifyList } from '../model/notifyList.js';
-import { aislesWithCounts, visibleProducts, shelves, suggestionsFor } from '../model/catalog.js';
+import { aislesWithCounts, visibleProducts, suggestionsFor } from '../model/catalog.js';
 import { AISLES, OTHER_AISLE } from '../config.js';
 import { debounce, preserveFocus } from '../utils/dom.js';
 import { renderHeader, updateHeaderCart, updateThemeToggle, updateSearchClear } from '../views/headerView.js';
@@ -12,14 +12,16 @@ import { renderProductModal, closeProductModal } from '../views/productModalView
 import { renderCart, renderCartBar } from '../views/cartView.js';
 import { showSnackbar } from '../views/snackbarView.js';
 
-const THEME_KEY = 'quickkart:theme';
+// v2: older builds saved the system theme on first visit, which would keep returning visitors in dark mode
+const THEME_KEY = 'quickkart:theme:v2';
 
+/** Light by default, whatever the OS prefers. Only a theme the shopper picked themselves is remembered. */
 function readTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
   } catch { /* ignore */ }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'light';
 }
 
 /**
@@ -68,14 +70,15 @@ export function createApp(root, { loadCatalog = fetchCatalog, storage = globalTh
     const s = state.getState();
     const query = s.query.trim();
     const aisles = aislesWithCounts(s.products);
-    const mode = s.aisle === 'all' && !query ? 'shelves' : 'grid';
     const aisle = [...AISLES, OTHER_AISLE].find((a) => a.id === s.aisle);
+    const products = visibleProducts(s.products, { ...s, query });
+    const mixed = s.aisle === 'all';
 
     renderAisles(el.aisles, aisles, s.aisle);
     renderContent(el.content, {
-      status: s.status, error: s.error, mode, query, aisles,
-      rows: mode === 'shelves' ? shelves(s.products) : [],
-      products: mode === 'grid' ? visibleProducts(s.products, { ...s, query }) : [],
+      status: s.status, error: s.error, query, aisles,
+      products, count: products.length,
+      showIntro: mixed && !query, aisleLabels: mixed ? new Map(aisles.map((a) => [a.id, a.label])) : null,
       title: s.aisle === 'all' ? 'All items' : aisle?.label ?? 'Items',
       sort: s.sort, inStockOnly: s.inStockOnly, cart, notify,
     });
@@ -102,7 +105,6 @@ export function createApp(root, { loadCatalog = fetchCatalog, storage = globalTh
     const { theme } = state.getState();
     document.documentElement.dataset.theme = theme;
     updateThemeToggle(el.header, theme);
-    try { localStorage.setItem(THEME_KEY, theme); } catch { /* ignore */ }
   }
 
   /* ---------- actions ---------- */
@@ -224,7 +226,11 @@ export function createApp(root, { loadCatalog = fetchCatalog, storage = globalTh
       setSearch('', { immediate: true });
       state.setState({ aisle: 'all', inStockOnly: false, sort: 'relevance' });
     },
-    'toggle-theme': () => state.setState((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' })),
+    'toggle-theme': () => {
+      const theme = state.getState().theme === 'dark' ? 'light' : 'dark';
+      state.setState((s) => ({ ...s, theme }));
+      try { localStorage.setItem(THEME_KEY, theme); } catch { /* ignore */ }
+    },
     retry: () => load(),
     home: () => actions['reset-filters'](),
   };

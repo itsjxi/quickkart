@@ -47,7 +47,7 @@ export function priceLine(product) {
   </p>`;
 }
 
-export function productCard(product, { qty = 0, atLimit = false, notified = false, query = '' } = {}) {
+export function productCard(product, { qty = 0, atLimit = false, notified = false, query = '', aisleLabel = '' } = {}) {
   const soldOut = product.stock === 0;
   return html`
     <article class="card ${soldOut ? 'is-soldout' : ''}" data-product-id="${product.id}">
@@ -68,7 +68,8 @@ export function productCard(product, { qty = 0, atLimit = false, notified = fals
         <p class="card-meta">
           <span class="rating">${icons.star(11)} ${product.rating.toFixed(1)}</span>
           ${product.lowStock ? html`<span class="dot">·</span><span class="few-left">Only ${product.stock} left</span>` : ''}
-          ${!product.lowStock && product.brand ? html`<span class="dot">·</span><span>${product.brand}</span>` : ''}
+          ${!product.lowStock && (aisleLabel || product.brand)
+            ? html`<span class="dot">·</span><span class="meta-tag">${aisleLabel || product.brand}</span>` : ''}
         </p>
       </div>
     </article>`;

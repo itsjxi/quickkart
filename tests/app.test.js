@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe('QuickKart app', () => {
-  it('shows skeletons while loading, then one shelf per aisle', async () => {
+  it('shows skeletons while loading, then one mixed grid of every aisle', async () => {
     let resolveLoad;
     document.body.innerHTML = shell;
     const app = createApp(document.getElementById('app'), {
@@ -44,14 +44,17 @@ describe('QuickKart app', () => {
     resolveLoad(products);
     await app.ready;
     expect($$('.card')).toHaveLength(10);
-    expect($$('.shelf h2').map((h) => h.textContent)).toContain('Dairy & Eggs');
+    expect($('.shelf')).toBeNull();
+    expect($('.page-title').textContent).toMatch(/^(Late-night run\?|Good (morning|afternoon|evening))$/);
+    expect($('.count').textContent).toBe('10 items · arriving in about 10 minutes');
     expect($$('.tab').map((t) => t.textContent.trim())).toContain('Dairy & Eggs');
   });
 
-  it('switches from shelves to a filterable grid via "See all"', async () => {
+  it('mixes aisles in "All" and narrows to one aisle from the tabs', async () => {
     await start();
-    click($('.shelf [data-aisle="dairy"]'));
-    expect($('.shelf')).toBeNull();
+    const aislesInOrder = $$('.grid .card').map((c) => byName(nameOf(c)).aisle);
+    expect(new Set(aislesInOrder.slice(0, 4)).size).toBeGreaterThan(2); // first screen is not one category
+    click($('.tab[data-aisle="dairy"]'));
     expect($('.page-title').textContent).toBe('Dairy & Eggs');
     expect($$('.grid .card').map(nameOf).sort()).toEqual(['Eggs', 'Milk']);
     expect($('.tab.is-active').dataset.aisle).toBe('dairy');
@@ -118,7 +121,7 @@ describe('QuickKart app', () => {
     expect($('.empty h2').textContent).toBe('No results for “xyz”');
     expect($$('.empty .chip').length).toBeGreaterThan(0);
     click($('[data-action="reset-filters"]'));
-    expect($$('.shelf').length).toBeGreaterThan(0);
+    expect($('.tab.is-active').dataset.aisle).toBe('all');
     expect($('#search-input').value).toBe('');
   });
 
@@ -198,6 +201,14 @@ describe('QuickKart app', () => {
     await start();
     click($('[data-action="toggle-theme"]'));
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(localStorage.getItem('quickkart:theme')).toBe('dark');
+    expect(localStorage.getItem('quickkart:theme:v2')).toBe('dark');
+  });
+
+  it('starts in light mode even when the OS prefers dark, and ignores an old saved theme', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true }));
+    localStorage.setItem('quickkart:theme', 'dark'); // written by older builds
+    await start();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('quickkart:theme:v2')).toBeNull(); // nothing saved until the shopper chooses
   });
 });

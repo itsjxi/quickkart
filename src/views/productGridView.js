@@ -1,5 +1,4 @@
 import { html } from '../utils/dom.js';
-import { icons } from '../utils/icons.js';
 import { SORTS } from '../model/catalog.js';
 import { productCard, quantityControl, skeletonCards } from './productCard.js';
 
@@ -8,32 +7,15 @@ const greeting = (hour = new Date().getHours()) =>
 
 const cardOpts = (p, ctx) => ({
   qty: ctx.cart.quantityOf(p.id), atLimit: ctx.cart.isAtStockLimit(p.id), notified: ctx.notify.has(p.id), query: ctx.query,
+  aisleLabel: ctx.aisleLabels?.get(p.aisle),
 });
 
-/** Home: one shelf per aisle. */
-function shelvesMarkup(rows, ctx) {
-  return html`
-    <div class="intro">
-      <h1>${greeting()}</h1>
-      <p>Everything below arrives in about 10 minutes.</p>
-    </div>
-    ${rows.map((row) => html`
-      <section class="shelf" aria-labelledby="shelf-${row.id}">
-        <header class="shelf-head">
-          <h2 id="shelf-${row.id}">${row.label}</h2>
-          <button class="see-all" data-action="select-aisle" data-aisle="${row.id}">
-            See all <span>${row.count}</span> ${icons.arrow(14)}</button>
-        </header>
-        <div class="shelf-row">${row.items.map((p) => productCard(p, cardOpts(p, ctx)))}</div>
-      </section>`)}`;
-}
-
-function toolbarMarkup({ title, count, sort, inStockOnly, query }) {
+function toolbarMarkup({ title, count, sort, inStockOnly, query, showIntro }) {
   return html`
     <div class="toolbar">
       <div>
-        <h1 class="page-title">${query ? html`Results for “${query}”` : title}</h1>
-        <p class="count" aria-live="polite">${count} ${count === 1 ? 'item' : 'items'}</p>
+        <h1 class="page-title">${query ? html`Results for “${query}”` : showIntro ? greeting() : title}</h1>
+        <p class="count" aria-live="polite">${count} ${count === 1 ? 'item' : 'items'}${showIntro ? ' · arriving in about 10 minutes' : ''}</p>
       </div>
       <div class="toolbar-controls">
         <label class="switch">
@@ -65,8 +47,8 @@ function emptyMarkup(query, aisles) {
 }
 
 /**
- * Render the main content: skeleton, error, shelves (home) or toolbar + grid.
- * ctx: { status, error, mode: 'shelves'|'grid', rows, products, aisles, title, sort, inStockOnly, query, cart, notify }
+ * Render the main content: skeleton, error, or toolbar + product grid.
+ * ctx: { status, error, products, count, showIntro, aisleLabels, aisles, title, sort, inStockOnly, query, cart, notify }
  */
 export function renderContent(root, ctx) {
   if (ctx.status === 'loading') {
@@ -84,11 +66,6 @@ export function renderContent(root, ctx) {
         <p>${ctx.error} Check your connection and try again.</p>
         <button class="btn btn-primary" data-action="retry">Try again</button>
       </div>`.value;
-    return;
-  }
-
-  if (ctx.mode === 'shelves') {
-    root.innerHTML = shelvesMarkup(ctx.rows, ctx).value;
     return;
   }
 
